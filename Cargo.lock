@@ -204,9 +204,9 @@ dependencies = [
 
 [[package]]
 name = "taskbar-widgets"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6dfb55e73d25b6769f102116595a185f93893d9d7e413e1cd7bf5f5af27e9f4b"
+checksum = "80db577eee382db48737d9f1b6d65dbb86b4aba4776adcd4d731bbd8d96a68d5"
 dependencies = [
  "windows-sys",
 ]

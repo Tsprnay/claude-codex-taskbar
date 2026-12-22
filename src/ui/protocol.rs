@@ -9,9 +9,9 @@
 
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use taskbar_widgets::{Measure, Place, Taskbar, Widget};
+use taskbar_widgets::{Measurer, Place, Taskbar, Widget};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 
@@ -20,8 +20,6 @@ pub const WM_APP_PROTOCOL: u32 = WM_APP + 7;
 const ID: &str = "chiarorosa.claude-codex-taskbar";
 /// Longest wait without a registry change: the tray moves without telling anyone.
 const TICK: Duration = Duration::from_secs(1);
-/// How often the leader measures the free space (the protocol's SPEC.md, section 7).
-const MEASURE: Duration = Duration::from_secs(5);
 
 /// Where the protocol puts the strip on the main taskbar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -123,7 +121,7 @@ fn run(state: &Mutex<State>, host: isize, done: SyncSender<()>) {
         return;
     };
     let mut given: Option<String> = None;
-    let mut measured: Option<(isize, Instant, Measure)> = None;
+    let mut measurer: Option<(isize, Measurer)> = None;
     loop {
         let want = {
             let s = lock(state);
@@ -152,13 +150,12 @@ fn run(state: &Mutex<State>, host: isize, done: SyncSender<()>) {
                 let mut tray = bar.tray_left();
                 if layout.is_leader(ID) {
                     let key = bar.hwnd() as isize;
-                    let due = measured
-                        .as_ref()
-                        .is_none_or(|(k, at, _)| *k != key || at.elapsed() >= MEASURE);
-                    if due && let Some(m) = bar.measure(&snapshot) {
-                        measured = Some((key, Instant::now(), m));
+                    // Explorer restarted: a new taskbar.
+                    if measurer.as_ref().is_some_and(|(k, _)| *k != key) {
+                        measurer = None;
                     }
-                    if let Some((_, _, m)) = measured.as_ref().filter(|(k, ..)| *k == key) {
+                    let (_, m) = measurer.get_or_insert_with(|| (key, Measurer::default()));
+                    if let Some(m) = m.update(bar, &snapshot) {
                         let _ = widget.set_space(bar.monitor(), m.space, m.reserved);
                         tray = tray.or(Some(m.tray_left));
                     }
