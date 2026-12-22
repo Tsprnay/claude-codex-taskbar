@@ -111,6 +111,22 @@ pub fn layout(
     }
 }
 
+/// Width of the narrowest strip [`layout`] makes: the item it never drops, plus the ellipsis
+/// when there are others. Zero without items.
+pub fn least_width(items: &[(Kind, ItemMetrics)], gap: i32, sep_w: i32, ellipsis_w: i32) -> i32 {
+    match drop_order(items).last() {
+        None => 0,
+        Some(&kept) => {
+            let (width, _) = measure(items, &[kept], gap, sep_w);
+            if items.len() == 1 {
+                width
+            } else {
+                width + gap + ellipsis_w
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,5 +213,18 @@ mod tests {
         let l = layout(&items(), 5, GAP, SEP, ELL);
         assert!(l.visible.is_empty());
         assert_eq!(l.width, 0);
+    }
+
+    #[test]
+    fn least_width_is_the_narrowest_layout() {
+        let hw_only: Vec<_> = items().into_iter().take(3).collect();
+        let one: Vec<_> = items().into_iter().take(1).collect();
+        for items in [items(), hw_only, one] {
+            let least = least_width(&items, GAP, SEP, ELL);
+            assert_eq!(layout(&items, least, GAP, SEP, ELL).width, least);
+            assert_eq!(layout(&items, least - 1, GAP, SEP, ELL).width, 0);
+        }
+        assert_eq!(least_width(&items(), GAP, SEP, ELL), 72);
+        assert_eq!(least_width(&[], GAP, SEP, ELL), 0);
     }
 }

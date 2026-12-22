@@ -25,6 +25,7 @@ dependencies = [
  "embed-resource",
  "serde",
  "serde_json",
+ "taskbar-widgets",
  "windows",
 ]
 
@@ -199,6 +200,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "taskbar-widgets"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6dfb55e73d25b6769f102116595a185f93893d9d7e413e1cd7bf5f5af27e9f4b"
+dependencies = [
+ "windows-sys",
 ]
 
 [[package]]

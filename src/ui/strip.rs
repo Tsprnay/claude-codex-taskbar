@@ -411,6 +411,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             super::settings::open(hwnd);
             LRESULT(0)
         }
+        super::protocol::WM_APP_PROTOCOL => {
+            render(hwnd);
+            LRESULT(0)
+        }
         super::switcher_ui::WM_APP_SWITCHED => {
             let lang = with_app(|app| app.lang).unwrap_or(crate::i18n::Lang::En);
             if super::switcher_ui::on_switched(lparam, lang) {
@@ -697,6 +701,7 @@ mod tests {
             notifications::CALLBACK,
             super::super::switcher_ui::WM_APP_SWITCHED,
             super::super::settings::WM_APP_UPDATE_CHECKED,
+            super::super::protocol::WM_APP_PROTOCOL,
         ];
         let unique: std::collections::BTreeSet<_> = ids.iter().collect();
         assert_eq!(unique.len(), ids.len(), "{ids:?}");

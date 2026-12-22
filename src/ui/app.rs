@@ -1,9 +1,10 @@
 //! Application state and wiring: config, sampler, limits worker and the strip window.
 
 use super::frame::{FrameCache, FrameKey};
-use super::layout::{Layout, layout};
+use super::layout::{Layout, layout, least_width};
 use super::notifications::{Notice, Notifications};
 use super::placement::{Notice as PlacementNotice, PlacementWatch};
+use super::protocol::{self, Protocol, Spot};
 use super::render::{GAP, Renderer, SEP_W, to_px};
 use super::strip;
 use super::taskbar::{
@@ -82,6 +83,8 @@ pub struct App {
     notifications: Notifications,
     /// Label before the Claude gauges; resolved from the saved accounts (#74).
     claude_label: String,
+    /// The Taskbar Widgets protocol, started the first time the right side is looked at.
+    protocol: Option<Protocol>,
 }
 
 fn light_theme() -> bool {
@@ -172,6 +175,7 @@ impl App {
             keepalive_codex: KeepAlive::default(),
             notifications: Notifications::default(),
             claude_label: super::switcher_ui::live_claude_label(&cfg.claude_label),
+            protocol: None,
             cfg,
             cfg_path,
         };
@@ -436,17 +440,23 @@ impl App {
             now,
         );
         let margin = to_px(MARGIN_DIP, dpi);
+        // The protocol runs on Windows 11 only.
+        let spot = match &self.protocol {
+            Some(p) if edges && !info.windows_10 => p.spot(),
+            _ => Spot::Unknown,
+        };
         let key = FrameKey {
             items: self.items.clone(),
             taskbar: info.rect,
             dpi,
             available: available_width(&info, margin),
             right_available: if edges {
-                right_gap_width(&info, margin)
+                spot.available(|| right_gap_width(&info, margin))
             } else {
                 0
             },
             tray_left: info.tray_left,
+            spot,
             light: self.light,
         };
         let covered = !info.visible || foreground_is_fullscreen(info.monitor);
@@ -492,6 +502,13 @@ impl App {
             self.left_fitted_last = Some(false);
             return;
         }
+        let widths = (edges && !info.windows_10)
+            .then(|| {
+                let full = layout(&kinds, i32::MAX, gap, sep, ellipsis).width;
+                protocol::widths(full, least_width(&kinds, gap, sep, ellipsis), dpi)
+            })
+            .flatten();
+        self.want_protocol(hwnd, widths);
         // The right side has room only with both edges read on a horizontal taskbar.
         let right_layout = (edges && info.tray_left.is_some() && key.right_available > 0)
             .then(|| layout(&kinds, key.right_available, gap, sep, ellipsis))
@@ -526,7 +543,11 @@ impl App {
         let chosen = match (drawn, right_layout, info.tray_left) {
             (Some(Side::Left), _, _) => Some((info.rect.left + margin, left_layout.clone())),
             (Some(Side::Right), Some(l), Some(tray_left)) => {
-                Some((right_strip_left(tray_left, margin, l.width), l))
+                let left = match spot {
+                    Spot::At { right, .. } => right - l.width,
+                    _ => right_strip_left(tray_left, margin, l.width),
+                };
+                Some((left, l))
             }
             _ => None,
         };
@@ -561,6 +582,17 @@ impl App {
         };
         self.layout = Some(shown.unwrap_or(left_layout));
         self.taskbar = Some(info);
+    }
+
+    /// Takes part in the Taskbar Widgets protocol with `widths` (logical want and least
+    /// width), or leaves the taskbar with `None`.
+    fn want_protocol(&mut self, hwnd: HWND, widths: Option<(u32, u32)>) {
+        if widths.is_some() && self.protocol.is_none() {
+            self.protocol = Some(Protocol::start(hwnd));
+        }
+        if let Some(p) = &self.protocol {
+            p.want(widths);
+        }
     }
 
     /// Forces the next render to paint, e.g. after the taskbar or the display changed.

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **The space next to the tray is shared with other taskbar widgets (Windows 11).** On the
+  right side CCT follows the [Taskbar Widgets protocol](https://github.com/Tsprnay/taskbar-widgets-protocol):
+  apps that support it (for example Barograph) stand beside the strip instead of covering it,
+  in the order set in `HKCU\Software\TaskbarWidgets\v1\Order`, and share the room when it
+  runs short. The strip sits 4 px from the tray instead of 8. The left side and Windows 10
+  are unchanged.
+
 ## [0.4.6] - 2026-11-13
 
 ### Changed

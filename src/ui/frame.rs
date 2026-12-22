@@ -1,5 +1,6 @@
 //! Remembers the last painted frame so an identical one is not painted again (#86).
 
+use super::protocol::Spot;
 use super::taskbar::Rect;
 use super::view::ItemView;
 
@@ -15,6 +16,8 @@ pub struct FrameKey {
     pub right_available: i32,
     /// The tray's left edge on the right side (#10), which the strip is flush with.
     pub tray_left: Option<i32>,
+    /// The Taskbar Widgets protocol's spot next to the tray, which the strip ends at.
+    pub spot: Spot,
     pub light: bool,
 }
 
@@ -67,6 +70,7 @@ mod tests {
             available: 700,
             right_available: 0,
             tray_left: None,
+            spot: Spot::Unknown,
             light: false,
         }
     }
@@ -107,6 +111,14 @@ mod tests {
             // A moved tray moves a right-side strip (#10).
             FrameKey {
                 tray_left: Some(1600),
+                ..key(10.0)
+            },
+            // A neighbour that grew moves the strip without changing its width.
+            FrameKey {
+                spot: Spot::At {
+                    left: 1400,
+                    right: 1600,
+                },
                 ..key(10.0)
             },
         ] {
